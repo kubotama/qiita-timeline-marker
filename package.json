@@ -1,0 +1,30 @@
+{
+  "name": "qiita-timeline-marker",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite build --watch",
+    "build": "tsc && vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubotama/qiita-timeline-marker.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/kubotama/qiita-timeline-marker/issues"
+  },
+  "homepage": "https://github.com/kubotama/qiita-timeline-marker#readme",
+  "private": "true",
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

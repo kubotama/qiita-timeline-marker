@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Qiita Timeline Marker",
+  "version": "0.1.0",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "action": {},
+  "background": { "service_worker": "background.js" }
+}
