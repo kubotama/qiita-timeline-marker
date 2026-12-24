@@ -1,3 +1,5 @@
-/** 前回の記録に含まれる最初のエントリーの位置。なければ -1 */
-export const findBoundary = (current: string[], previous: string[]) =>
-  current.findIndex((id) => previous.includes(id))
+/** 前回の最新日時以前の、最初のエントリーの位置。なければ -1 */
+export const findBoundary = (
+  times: string[],
+  lastSeenAt: string | undefined,
+) => (lastSeenAt ? times.findIndex((time) => time <= lastSeenAt) : -1)
