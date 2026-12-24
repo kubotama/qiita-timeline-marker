@@ -2,6 +2,7 @@ import { findBoundary } from "./boundary"
 
 const KEY = "lastSeenAt"
 const SELECTOR = "article header time[datetime]"
+const MAX_CLICKS = 10
 
 const collectTimes = (selector: string) =>
   document.querySelector("[data-qtm-boundary]")
@@ -19,32 +20,83 @@ const mark = (selector: string, index: number) => {
   entry.scrollIntoView({ block: "center" })
 }
 
+let running = false
+
 chrome.action.onClicked.addListener(async (tab) => {
-  if (!tab.id || !tab.url?.startsWith("https://qiita.com/timeline")) return
+  if (running || !tab.id || !tab.url?.startsWith("https://qiita.com/timeline"))
+    return
+  running = true
   const target = { tabId: tab.id }
 
-  const [{ result: times }] = await chrome.scripting.executeScript({
-    target,
-    func: collectTimes,
-    args: [SELECTOR],
-  })
-  if (!times?.length) return
+  try {
+    const stored = await chrome.storage.local.get(KEY)
+    const lastSeenAt = stored[KEY] as string | undefined
+    await chrome.action.setBadgeText({ ...target, text: "…" })
 
-  const stored = await chrome.storage.local.get(KEY)
-  const lastSeenAt = stored[KEY] as string | undefined
-  const index = findBoundary(times, lastSeenAt)
-  const notFound = lastSeenAt !== undefined && index < 0
-  // バッジと線の表示は今のまま
-  await chrome.action.setBadgeText({ ...target, text: notFound ? "?" : "" })
-  if (notFound) return
+    for (let clicks = 0; ; clicks++) {
+      const [{ result: times }] = await chrome.scripting.executeScript({
+        target,
+        func: collectTimes,
+        args: [SELECTOR],
+      })
+      if (!times?.length) break // 表示済み、またはエントリーなし
 
-  if (index >= 0) {
-    await chrome.scripting.executeScript({
-      target,
-      func: mark,
-      args: [SELECTOR, index],
-    })
+      const index = findBoundary(times, lastSeenAt)
+      if (index >= 0 || lastSeenAt === undefined) {
+        if (index >= 0) {
+          await chrome.scripting.executeScript({
+            target,
+            func: mark,
+            args: [SELECTOR, index],
+          })
+        }
+        await chrome.storage.local.set({ [KEY]: times[0] })
+        break
+      }
+
+      const [{ result: loaded }] =
+        clicks < MAX_CLICKS
+          ? await chrome.scripting.executeScript({
+              target,
+              func: loadMore,
+              args: [SELECTOR],
+            })
+          : [{ result: false }]
+      if (!loaded) {
+        await chrome.action.setBadgeText({ ...target, text: "?" })
+        return
+      }
+    }
+    await chrome.action.setBadgeText({ ...target, text: "" })
+  } finally {
+    running = false
   }
-
-  await chrome.storage.local.set({ [KEY]: times[0] })
 })
+
+// ページ内で実行される。エントリーが増えたら true
+const loadMore = (selector: string) => {
+  const button = [...document.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === "もっと読む",
+  )
+  if (!button) return Promise.resolve(false)
+
+  const count = () => document.querySelectorAll(selector).length
+  const before = count()
+
+  return new Promise<boolean>((resolve) => {
+    const finish = (loaded: boolean) => {
+      observer.disconnect()
+      clearTimeout(timer)
+      resolve(loaded)
+    }
+    const observer = new MutationObserver(() => {
+      if (count() > before) finish(true)
+    })
+    const timer = setTimeout(() => finish(false), 10_000)
+
+    // 変化を見逃さないように、クリックの前に監視を始める
+    observer.observe(document.body, { childList: true, subtree: true })
+    button.scrollIntoView({ block: "center" })
+    button.click()
+  })
+}
