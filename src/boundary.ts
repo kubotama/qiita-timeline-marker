@@ -3,3 +3,7 @@ export const findBoundary = (
   times: string[],
   lastSeenAt: string | undefined,
 ) => (lastSeenAt ? times.findIndex((time) => time <= lastSeenAt) : -1)
+
+/** 区切りより上のエントリー数(重複を除く) */
+export const countNew = (times: string[], index: number) =>
+  new Set(times.slice(0, index)).size

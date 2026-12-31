@@ -1,4 +1,4 @@
-import { findBoundary } from "./boundary"
+import { countNew, findBoundary } from "./boundary"
 
 const KEY = "lastSeenAt"
 const SELECTOR = "article header time[datetime]"
@@ -21,6 +21,8 @@ const mark = (selector: string, index: number) => {
 }
 
 let running = false
+void chrome.action.setBadgeBackgroundColor({ color: "#e5484d" }) // 区切り線と同じ赤
+void chrome.action.setBadgeTextColor({ color: "#ffffff" })
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (running || !tab.id || !tab.url?.startsWith("https://qiita.com/timeline"))
@@ -31,6 +33,9 @@ chrome.action.onClicked.addListener(async (tab) => {
   try {
     const stored = await chrome.storage.local.get(KEY)
     const lastSeenAt = stored[KEY] as string | undefined
+
+    // 1. "…" を表示する前に、今のバッジを覚えておく
+    let badge = await chrome.action.getBadgeText(target)
     await chrome.action.setBadgeText({ ...target, text: "…" })
 
     for (let clicks = 0; ; clicks++) {
@@ -42,6 +47,8 @@ chrome.action.onClicked.addListener(async (tab) => {
       if (!times?.length) break // 表示済み、またはエントリーなし
 
       const index = findBoundary(times, lastSeenAt)
+      // 2. 区切りが見つかったときの if の中で、件数を設定する
+      badge = index >= 0 ? String(countNew(times, index)) : ""
       if (index >= 0 || lastSeenAt === undefined) {
         if (index >= 0) {
           await chrome.scripting.executeScript({
@@ -67,7 +74,8 @@ chrome.action.onClicked.addListener(async (tab) => {
         return
       }
     }
-    await chrome.action.setBadgeText({ ...target, text: "" })
+    // 3. ループの後は、空文字の代わりに badge を表示する
+    await chrome.action.setBadgeText({ ...target, text: badge })
   } finally {
     running = false
   }
